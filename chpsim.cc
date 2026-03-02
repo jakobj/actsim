@@ -942,6 +942,7 @@ int ChpSim::Step (Event *ev)
   int off, goff;
   int _breakpt = 0;
   int sh_wakeup = 0;
+  char name_buf[10240];
 
   if (pc == MAX_LOCAL_PCS) {
     // wake-up from a shared variable block.
@@ -1007,6 +1008,8 @@ int ChpSim::Step (Event *ev)
     printf ("fork");
 #endif
     _energy_cost += stmt->energy_cost;
+    sprintf(name_buf, "%s.fork", _proc->getFullName());
+    _record_finegrained_costs(name_buf, stmt->delay_cost, stmt->energy_cost, 0);
     forceret = 1;
     {
       int first = 1;
@@ -1050,6 +1053,8 @@ int ChpSim::Step (Event *ev)
 
   case CHPSIM_ASSIGN:
     _energy_cost += stmt->energy_cost;
+    sprintf(name_buf, "%s.%s", _proc->getFullName(), stmt->u.assign.d.cx->toid()->getName());
+    _record_finegrained_costs(name_buf, stmt->delay_cost, stmt->energy_cost, 0);
 #ifdef DUMP_ALL
     printf ("assign v[%d] := ", stmt->u.assign.d.offset);
 #endif
@@ -1126,6 +1131,7 @@ int ChpSim::Step (Event *ev)
       }
       
       if (!flag) {
+      stmt->u.sendrecv.clk_start = CurTimeLo();
 	/*-- this is the first time we are at the send, so evaluate the
 	  expression being sent over the channel --*/
 	if (stmt->u.sendrecv.e) {
@@ -1174,6 +1180,8 @@ int ChpSim::Step (Event *ev)
 	printf ("send done");
 #endif
 	_energy_cost += stmt->energy_cost;
+  sprintf(name_buf, "%s.%s", _proc->getFullName(), stmt->u.sendrecv.vc->toid()->getName());
+  _record_finegrained_costs(name_buf, stmt->delay_cost, stmt->energy_cost, CurTimeLo() - stmt->u.sendrecv.clk_start);
 	if (stmt->u.sendrecv.is_structx) {
 	  if (type != -1 && skipwrite == 0) {
 	    if (stmt->u.sendrecv.is_structx == 1) {
@@ -1331,6 +1339,8 @@ int ChpSim::Step (Event *ev)
 	}
 	pc = _updatepc (pc);
 	_energy_cost += stmt->energy_cost;
+      sprintf(name_buf, "%s.%s", _proc->getFullName(), stmt->u.sendrecv.vc->toid()->getName());
+      _record_finegrained_costs(name_buf, stmt->delay_cost, stmt->energy_cost, 0);
       }
     }
     break;
@@ -1343,6 +1353,8 @@ int ChpSim::Step (Event *ev)
       if (name) {
 	      name->sPrint (buf, 10240);
       }
+      sprintf(name_buf, "%s.func.%s", _proc->getFullName(), buf);
+      _record_finegrained_costs(name_buf, stmt->delay_cost, stmt->energy_cost, 0);
       if (strcmp (stmt->u.fn.name, "log") == 0 || strcmp (stmt->u.fn.name, "log_p") == 0) {
         bool is_full = strcmp (stmt->u.fn.name, "log") == 0;
         if (_sc->isFiltered (buf)) {
@@ -1472,6 +1484,8 @@ int ChpSim::Step (Event *ev)
       }
 #endif
       _energy_cost += stmt->energy_cost;
+      sprintf(name_buf, "%s.loop", _proc->getFullName());
+      _record_finegrained_costs(name_buf, stmt->delay_cost, stmt->energy_cost, 0);
       
       if (flag) {
 	int tmpret;
@@ -4709,4 +4723,9 @@ int ChpSim::jumpTo (const char *l)
   }
   _pc[slot] = (ChpSimGraph *) b->v;
   return 1;
+}
+
+void ChpSim::_record_finegrained_costs(const char* name, const unsigned long delay, const unsigned long energy, const unsigned long wait)
+{
+  printf("%s %lu %lu %lu\n", name, delay, energy, wait);
 }

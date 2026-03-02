@@ -114,6 +114,7 @@ struct chpsimstmt {
       int width;		 // channel width
       Expr *e;			// outgoing expression, if any
       struct chpsimderef *d;	// variable, if any
+      unsigned long clk_start;
     } sendrecv;
   } u;
 };
@@ -314,6 +315,7 @@ class ChpSim : public ActSimObj {
   void _zeroAllIntsChans (ChpSimGraph *g);
   void _zeroStructure (struct chpsimderef *d);
 
+  void _record_finegrained_costs(const char* name, const unsigned long delay, const unsigned long energy, const unsigned long wait);
 };
 
 
